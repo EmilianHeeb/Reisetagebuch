@@ -105,6 +105,16 @@ layout: null
   <footer>Ende. Fortsetzung folgt (wenn das WLAN geht).</footer>
 </main>
 
+<dialog class="lupe" id="lupe" aria-label="Bild vergrössert">
+  <figure class="lupe-bild">
+    <img id="lupe-img" alt="">
+    <figcaption id="lupe-text"></figcaption>
+  </figure>
+  <button type="button" class="lupe-knopf lupe-zu" aria-label="Schliessen">✕</button>
+  <button type="button" class="lupe-knopf lupe-zurueck" id="lupe-zurueck" aria-label="Vorheriges Bild">‹</button>
+  <button type="button" class="lupe-knopf lupe-weiter" id="lupe-weiter" aria-label="Nächstes Bild">›</button>
+</dialog>
+
 {% if anzahl_orte > 0 %}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -205,6 +215,62 @@ layout: null
           status.textContent = "Das hat leider nicht geklappt. Prüf deine Internetverbindung und versuch es nochmal.";
         })
         .finally(function () { knopf.disabled = false; });
+    });
+  })();
+</script>
+<script>
+  // Lupe: Klick auf ein Foto zeigt es gross. Blättern mit Pfeilen, Pfeiltasten oder Wischen.
+  (function () {
+    var lupe = document.getElementById("lupe");
+    if (!lupe || !lupe.showModal) return;
+    var bild = document.getElementById("lupe-img");
+    var text = document.getElementById("lupe-text");
+    var zurueck = document.getElementById("lupe-zurueck");
+    var weiter = document.getElementById("lupe-weiter");
+    var bilder = Array.prototype.slice.call(document.querySelectorAll(".foto img"));
+    var jetzt = 0;
+ 
+    function zeige(i) {
+      jetzt = (i + bilder.length) % bilder.length;
+      bild.src = bilder[jetzt].src;
+      bild.alt = bilder[jetzt].alt;
+      text.textContent = bilder[jetzt].alt;
+    }
+    function oeffne(i) { zeige(i); lupe.showModal(); }
+ 
+    bilder.forEach(function (img, i) {
+      img.tabIndex = 0;
+      img.setAttribute("role", "button");
+      img.setAttribute("aria-label", (img.alt || "Bild") + " – vergrössern");
+      img.addEventListener("click", function () { oeffne(i); });
+      img.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); oeffne(i); }
+      });
+    });
+ 
+    var mehrere = bilder.length > 1;
+    zurueck.hidden = weiter.hidden = !mehrere;
+    zurueck.addEventListener("click", function (e) { e.stopPropagation(); zeige(jetzt - 1); });
+    weiter.addEventListener("click", function (e) { e.stopPropagation(); zeige(jetzt + 1); });
+ 
+    // Jeder andere Klick schliesst die Lupe
+    lupe.addEventListener("click", function () { lupe.close(); });
+    lupe.addEventListener("keydown", function (e) {
+      if (!mehrere) return;
+      if (e.key === "ArrowLeft") zeige(jetzt - 1);
+      if (e.key === "ArrowRight") zeige(jetzt + 1);
+    });
+ 
+    // Wischen am Handy
+    var startX = null;
+    lupe.addEventListener("touchstart", function (e) {
+      startX = e.touches.length === 1 ? e.touches[0].clientX : null;
+    }, { passive: true });
+    lupe.addEventListener("touchend", function (e) {
+      if (startX === null || !mehrere) return;
+      var dx = e.changedTouches[0].clientX - startX;
+      if (Math.abs(dx) > 60) zeige(jetzt + (dx < 0 ? 1 : -1));
+      startX = null;
     });
   })();
 </script>
